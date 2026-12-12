@@ -1,5 +1,5 @@
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 import random
 
 app = FastAPI()
@@ -32,6 +32,9 @@ VARIANTS = [
 
 # счётчик выдач (в памяти, сбрасывается при рестарте)
 distribution = {v["id"]: 0 for v in VARIANTS}
+
+# cookie живёт 24 часа
+COOKIE_MAX_AGE = 86400
 
 HTML_PAGE = """\
 <!DOCTYPE html>
@@ -239,7 +242,7 @@ HTML_PAGE = """\
     <div class="card">
         <div class="icon">📝</div>
         <h1>Варианты заданий</h1>
-        <p class="subtitle">Нажмите кнопку, чтобы получить свой вариант. Можно нажимать несколько раз.</p>
+        <p class="subtitle">Нажмите кнопку, чтобы получить свой вариант задания.</p>
         <button class="btn" id="getBtn" onclick="getVariant()">
             <span class="spinner" id="spinner"></span>
             <span id="btnText">Получить вариант</span>
@@ -284,8 +287,13 @@ HTML_PAGE = """\
                     resultLink.href = data.url;
                     result.classList.add('visible');
 
-                    history.unshift({ title: data.title, url: data.url });
-                    renderHistory();
+                    if (data.repeat) {
+                        btnText.textContent = 'Ваш вариант уже выдан';
+                    } else {
+                        history.unshift({ title: data.title, url: data.url });
+                        renderHistory();
+                        btnText.textContent = 'Повторить';
+                    }
                 }
             } catch (e) {
                 alert('Ошибка соединения. Попробуйте ещё раз.');
@@ -293,7 +301,6 @@ HTML_PAGE = """\
 
             btn.disabled = false;
             spinner.style.display = 'none';
-            btnText.textContent = 'Получить ещё раз';
         }
 
         function renderHistory() {
@@ -320,15 +327,22 @@ async def index():
 
 
 @app.post("/get-variant")
-async def get_variant():
-    # выбираем вариант с минимальным количеством выдач
+async def get_variant(request: Request):
+    already = request.cookies.get("variant_id")
+    if already:
+        variant = next(v for v in VARIANTS if v["id"] == int(already))
+        return {"title": variant["title"], "url": variant["url"], "repeat": True}
+
     min_count = min(distribution.values())
     candidates = [vid for vid, cnt in distribution.items() if cnt == min_count]
     chosen = random.choice(candidates)
     distribution[chosen] += 1
 
     variant = next(v for v in VARIANTS if v["id"] == chosen)
-    return {"title": variant["title"], "url": variant["url"]}
+
+    response = JSONResponse({"title": variant["title"], "url": variant["url"], "repeat": False})
+    response.set_cookie("variant_id", str(chosen), max_age=COOKIE_MAX_AGE, httponly=True)
+    return response
 
 
 if __name__ == "__main__":
