@@ -243,6 +243,7 @@ HTML_PAGE = """\
 
         <div class="done-message" id="doneMessage">
             <p>Ваш вариант уже был выдан</p>
+            <div class="result-title" id="doneTitle" style="margin-bottom: 1rem;"></div>
             <a class="result-link" id="doneLink" href="#" target="_blank" rel="noopener">
                 Открыть задание
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline d="15 3h6v6"/><line d="10 14L21 3"/></svg>
@@ -300,6 +301,7 @@ HTML_PAGE = """\
                     document.getElementById('subtitle').textContent = '';
                     document.getElementById('state-new').classList.add('hidden');
                     const doneMsg = document.getElementById('doneMessage');
+                    document.getElementById('doneTitle').textContent = data.title;
                     document.getElementById('doneLink').href = data.url;
                     doneMsg.classList.add('visible');
                 }
