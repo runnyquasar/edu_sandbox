@@ -95,6 +95,10 @@ HTML_PAGE = """\
             font-size: 1.6rem;
         }
 
+        .icon.done {
+            background: #d1fae5;
+        }
+
         h1 {
             font-size: 1.35rem;
             font-weight: 700;
@@ -189,46 +193,30 @@ HTML_PAGE = """\
 
         .result-link:hover { background: var(--accent-hover); }
 
-        .history {
+        .done-message {
             margin-top: 1.5rem;
-            text-align: left;
+            padding: 1.25rem;
+            background: #d1fae5;
+            border-radius: 12px;
+            border: 1px solid #a7f3d0;
+            display: none;
         }
 
-        .history-title {
-            font-size: 0.8rem;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
+        .done-message.visible { display: block; animation: fadeUp 0.3s ease; }
+
+        .done-message p {
+            color: #065f46;
+            font-weight: 600;
+            font-size: 0.95rem;
             margin-bottom: 0.75rem;
         }
 
-        .history-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.6rem 0;
-            border-bottom: 1px solid var(--border);
-            font-size: 0.875rem;
+        .done-message .result-link {
+            background: var(--success);
         }
 
-        .history-item:last-child { border-bottom: none; }
-
-        .history-item a {
-            color: var(--accent);
-            text-decoration: none;
-            font-weight: 500;
-        }
-
-        .history-item a:hover { text-decoration: underline; }
-
-        .badge {
-            display: inline-block;
-            padding: 0.15rem 0.5rem;
-            background: var(--accent-light);
-            color: var(--accent);
-            font-size: 0.75rem;
-            font-weight: 600;
-            border-radius: 6px;
+        .done-message .result-link:hover {
+            background: #059669;
         }
 
         .footer {
@@ -236,17 +224,31 @@ HTML_PAGE = """\
             font-size: 0.75rem;
             color: var(--text-secondary);
         }
+
+        .hidden { display: none !important; }
     </style>
 </head>
 <body>
     <div class="card">
-        <div class="icon">📝</div>
+        <div class="icon" id="icon">📝</div>
         <h1>Варианты заданий</h1>
-        <p class="subtitle">Нажмите кнопку, чтобы получить свой вариант задания.</p>
-        <button class="btn" id="getBtn" onclick="getVariant()">
-            <span class="spinner" id="spinner"></span>
-            <span id="btnText">Получить вариант</span>
-        </button>
+        <p class="subtitle" id="subtitle">Нажмите кнопку, чтобы получить свой вариант задания.</p>
+
+        <div id="state-new">
+            <button class="btn" id="getBtn" onclick="getVariant()">
+                <span class="spinner" id="spinner"></span>
+                <span id="btnText">Получить вариант</span>
+            </button>
+        </div>
+
+        <div class="done-message" id="doneMessage">
+            <p>Ваш вариант уже был выдан</p>
+            <a class="result-link" id="doneLink" href="#" target="_blank" rel="noopener">
+                Открыть задание
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline d="15 3h6v6"/><line d="10 14L21 3"/></svg>
+            </a>
+        </div>
+
         <div class="result" id="result">
             <div class="result-label">Ваш вариант</div>
             <div class="result-title" id="resultTitle"></div>
@@ -255,15 +257,10 @@ HTML_PAGE = """\
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline d="15 3h6v6"/><line d="10 14L21 3"/></svg>
             </a>
         </div>
-        <div class="history" id="history" style="display:none;">
-            <div class="history-title">История выдач</div>
-            <div id="historyList"></div>
-        </div>
-        <div class="footer">Каждое нажатие выдаёт случайный вариант с равномерным распределением</div>
+
+        <div class="footer" id="footer">Вариант выдаётся один раз и закрепляется за вами</div>
     </div>
     <script>
-        const history = [];
-
         async function getVariant() {
             const btn = document.getElementById('getBtn');
             const spinner = document.getElementById('spinner');
@@ -280,41 +277,36 @@ HTML_PAGE = """\
                 const resp = await fetch('/get-variant', { method: 'POST' });
                 const data = await resp.json();
 
-                if (data.error) {
-                    alert(data.error);
-                } else {
-                    resultTitle.textContent = data.title;
-                    resultLink.href = data.url;
-                    result.classList.add('visible');
-
-                    if (data.repeat) {
-                        btnText.textContent = 'Ваш вариант уже выдан';
-                    } else {
-                        history.unshift({ title: data.title, url: data.url });
-                        renderHistory();
-                        btnText.textContent = 'Повторить';
-                    }
-                }
+                resultTitle.textContent = data.title;
+                resultLink.href = data.url;
+                result.classList.add('visible');
+                document.getElementById('state-new').classList.add('hidden');
             } catch (e) {
                 alert('Ошибка соединения. Попробуйте ещё раз.');
+                btn.disabled = false;
+                spinner.style.display = 'none';
+                btnText.textContent = 'Получить вариант';
             }
-
-            btn.disabled = false;
-            spinner.style.display = 'none';
         }
 
-        function renderHistory() {
-            if (history.length < 2) return;
-            const container = document.getElementById('history');
-            const list = document.getElementById('historyList');
-            container.style.display = 'block';
-            list.innerHTML = history.map((h, i) =>
-                '<div class="history-item">' +
-                    '<span><span class="badge">#' + (i + 1) + '</span>&nbsp;&nbsp;' + h.title + '</span>' +
-                    '<a href="' + h.url + '" target="_blank" rel="noopener">открыть</a>' +
-                '</div>'
-            ).join('');
+        async function checkExisting() {
+            try {
+                const resp = await fetch('/get-variant', { method: 'POST' });
+                const data = await resp.json();
+
+                if (data.repeat) {
+                    document.getElementById('icon').classList.add('done');
+                    document.getElementById('icon').textContent = '\u2705';
+                    document.getElementById('subtitle').textContent = '';
+                    document.getElementById('state-new').classList.add('hidden');
+                    const doneMsg = document.getElementById('doneMessage');
+                    document.getElementById('doneLink').href = data.url;
+                    doneMsg.classList.add('visible');
+                }
+            } catch (e) {}
         }
+
+        checkExisting();
     </script>
 </body>
 </html>
