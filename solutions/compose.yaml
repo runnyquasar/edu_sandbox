@@ -1,0 +1,72 @@
+version: "3.9"
+
+services:
+  catalog:
+    build: ./services/catalog
+    ports:
+      - "${CATALOG_PORT:-8081}:8080"
+    environment:
+      - PORT=8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  eligibility:
+    build: ./services/eligibility
+    ports:
+      - "${ELIGIBILITY_PORT:-8082}:8080"
+    environment:
+      - PORT=8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  applications:
+    build: ./services/applications
+    ports:
+      - "${APPLICATIONS_PORT:-8083}:8080"
+    environment:
+      - PORT=8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  confirmations:
+    build: ./services/confirmations
+    ports:
+      - "${CONFIRMATIONS_PORT:-8084}:8080"
+    environment:
+      - PORT=8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  runner:
+    build:
+      context: ..
+      dockerfile: skeleton/runner/Dockerfile
+    depends_on:
+      catalog:
+        condition: service_healthy
+      eligibility:
+        condition: service_healthy
+      applications:
+        condition: service_healthy
+      confirmations:
+        condition: service_healthy
+    environment:
+      - CATALOG_URL=http://catalog:8080
+      - ELIGIBILITY_URL=http://eligibility:8080
+      - APPLICATIONS_URL=http://applications:8080
+      - CONFIRMATIONS_URL=http://confirmations:8080
+    volumes:
+      - ../skeleton/artifacts:/app/artifacts
+    entrypoint: ["python", "/app/runner/run.py"]
