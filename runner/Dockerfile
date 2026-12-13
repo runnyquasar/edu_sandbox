@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Копируем весь репозиторий
 COPY . .
 
-ENTRYPOINT ["python"]
-CMD ["--help"]
+ENTRYPOINT ["python", "/app/runner/run.py"]

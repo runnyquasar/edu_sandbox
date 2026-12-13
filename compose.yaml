@@ -50,7 +50,9 @@ services:
       retries: 10
 
   runner:
-    build: ./runner
+    build:
+      context: .
+      dockerfile: runner/Dockerfile
     depends_on:
       catalog:
         condition: service_healthy
@@ -67,3 +69,4 @@ services:
       - CONFIRMATIONS_URL=http://confirmations:8080
     volumes:
       - ./artifacts:/app/artifacts
+    entrypoint: ["python", "/app/runner/run.py"]
