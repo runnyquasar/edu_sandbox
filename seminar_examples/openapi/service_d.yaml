@@ -1,0 +1,37 @@
+openapi: "3.0.3"
+info:
+  title: Service D — Confirmation
+  version: "1.0"
+paths:
+  /confirmations:
+    post:
+      summary: Подтвердить приём заявки
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applicationId, applicationStatus]
+              properties:
+                applicationId:
+                  type: string
+                applicationStatus:
+                  type: string
+      responses:
+        "201":
+          description: Приём подтверждён
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  confirmationId:
+                    type: string
+                  applicationId:
+                    type: string
+                  status:
+                    type: string
+                    example: CONFIRMED
+        "422":
+          description: Некорректные данные подтверждения

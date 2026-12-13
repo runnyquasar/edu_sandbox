@@ -1,77 +1,116 @@
-# Сервис распределения вариантов заданий
+# EdTech — Учебный стенд API
 
-Простой сервис для честной раздачи вариантов заданий студентам.
+Семинар по автодокументированию API и интеграционному тестированию.
 
-## Как это работает
+## Результат подготовки
 
-1. Отправляешь ссылку студентам в чат
-2. Каждый студент нажимает "Получить вариант"
-3. Сервер отдаёт вариант, который был выдан меньше всего раз (равномерное распределение)
-4. Cookie защищает от повторного получения
+- URL репозитория: https://github.com/runnyquasar/edu_sandbox
+- Четыре каркаса сервисов с healthz и экспортом OpenAPI
+- Docker Compose для запуска всего стека
+- HTTP-клиенты команд и общий сценарий (оркестратор)
+- Фикстуры и контракты стыков
 
-## Локальный запуск
+## Требования к окружению
+
+- Docker >= 24
+- Docker Compose >= 2.20
+- Python 3.12+ (для локальной разработки)
+
+## Структура
+
+```
+├── compose.yaml              # Docker Compose: 4 сервиса + runner
+├── .env.example              # Переменные окружения
+├── services/
+│   ├── catalog/              # Сервис A — Каталог
+│   ├── eligibility/          # Сервис B — Проверка допуска
+│   ├── applications/         # Сервис C — Регистрация заявки
+│   └── confirmations/        # Сервис D — Подтверждение приёма
+├── clients/
+│   ├── team-a/               # Клиент A → B
+│   ├── team-b/               # Клиент B → C
+│   ├── team-c/               # Клиент C → D
+│   └── team-d/               # Оркестратор D → A → B → C → D
+├── contracts/                # Карта стыков и соглашения
+├── fixtures/                 # Тестовые данные
+├── scripts/                  # preflight, export-openapi, e2e
+├── runner/                   # Контейнер для CLI-команд
+├── artifacts/
+│   ├── openapi/              # Экспортированные OpenAPI-спецификации
+│   └── runs/                 # Трассы прогонов
+└── tests/                    # Тесты
+```
+
+## Команды запуска
+
+| Команда | Эффект |
+|---------|--------|
+| `docker compose up --build -d` | Собрать и поднять 4 API |
+| `docker compose run --rm runner preflight` | Проверить доступность API |
+| `docker compose run --rm runner export-openapi` | Сохранить OpenAPI в artifacts/openapi/ |
+| `docker compose run --rm runner e2e --case happy` | Позитивный прогон |
+| `docker compose run --rm runner e2e --case denied` | Прогон с отказом на B |
+| `docker compose down -v` | Сбросить состояние стенда |
+
+## Порты и адреса
+
+| Сервис | Docker DNS | Host порт |
+|--------|-----------|-----------|
+| catalog | `http://catalog:8080` | 8081 |
+| eligibility | `http://eligibility:8080` | 8082 |
+| applications | `http://applications:8080` | 8083 |
+| confirmations | `http://confirmations:8080` | 8084 |
+
+Внутри Docker Compose сервисы доступны по DNS-именам. С хоста — через `localhost:<порт>`.
+
+## Чистый клон
 
 ```bash
-cd variant-distributor
-pip install -r requirements.txt
-python main.py
+git clone https://github.com/runnyquasar/edu_sandbox.git
+cd edu_sandbox
+cp .env.example .env
+docker compose up --build -d
+
+# Проверка
+docker compose run --rm runner preflight
 ```
 
-Открой http://localhost:8000
-
-## Деплой на Render.com (бесплатно)
-
-### 1. Создай репозиторий на GitHub
+## Диагностика
 
 ```bash
-cd variant-distributor
-git init
-git add .
-git commit -m "initial commit"
-git branch -M main
-git remote add origin https://github.com/USERNAME/variant-distributor.git
-git push -u origin main
+# Проверить health всех сервисов
+curl http://localhost:8081/healthz
+curl http://localhost:8082/healthz
+curl http://localhost:8083/healthz
+curl http://localhost:8084/healthz
+
+# Посмотреть логи
+docker compose logs catalog
+docker compose logs eligibility
+
+# Сбросить и пересобрать
+docker compose down -v && docker compose up --build -d
 ```
 
-### 2. Подключи к Render
+## Фиксированные входы
 
-1. Зайди на https://render.com
-2. Войди через GitHub
-3. Нажми **New +** → **Web Service**
-4. Выбери репозиторий `variant-distributor`
-5. Настройки:
-   - **Name**: `variant-distributor` (или любое)
-   - **Region**: Frankfurt (ближе к России)
-   - **Branch**: `main`
-   - **Root Directory**: оставь пустым
-   - **Runtime**: `Python 3`
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-   - **Plan**: **Free**
-6. Нажми **Create Web Service**
+| Профиль | courseCode | learnerId | Ожидание |
+|---------|-----------|-----------|----------|
+| happy | SYS-API | learner-001 | 4 вызова, CONFIRMED |
+| happy2 | SYS-API | learner-003 | 4 вызова, CONFIRMED |
+| denied | SYS-API | learner-002 | Остановка после B |
 
-Через 2-3 минуты сервис будет доступен по адресу вида:
-```
-https://variant-distributor-xxxx.onrender.com
-```
+## Ветвление
 
-### 3. Настрой варианты
+| Ветка | Назначение |
+|-------|-----------|
+| main | Каркас и общие файлы |
+| team/a | Реализация команды A |
+| team/b | Реализация команды B |
+| team/c | Реализация команды C |
+| team/d | Реализация команды D |
+| integration | Слияние перед прогоном |
 
-Открой `main.py`, найди секцию `VARIANTS` и впиши свои ссылки:
+## Лицензия
 
-```python
-VARIANTS = [
-    {"id": 1, "title": "Вариант 1", "url": "https://твоя-ссылка-1"},
-    {"id": 2, "title": "Вариант 2", "url": "https://твоя-ссылка-2"},
-    {"id": 3, "title": "Вариант 3", "url": "https://твоя-ссылка-3"},
-    {"id": 4, "title": "Вариант 4", "url": "https://твоя-ссылка-4"},
-]
-```
-
-Закоммить и запушь — Render автоматически пересоберёт сервис.
-
-## Важные нюансы
-
-- **Счётчик сбрасывается при рестарте** — на free-плане Render засыпает через 15 мин без трафика. Для семинара это не проблема: студенты кликают активно, сервер не спит.
-- **Cookie на 24 часа** — студент не получит второй вариант, пока не очистит cookies или не пройдёт день.
-- **Студенты видят только свой вариант** — список всех вариантов скрыт.
+Учебный проект. Не для продакшена.

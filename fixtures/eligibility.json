@@ -1,0 +1,7 @@
+{
+  "eligibility": [
+    {"learnerId": "learner-001", "courseId": "course-sys-api", "cohortId": "cohort-2025-q1", "decision": "ALLOWED"},
+    {"learnerId": "learner-002", "courseId": "course-sys-api", "cohortId": "cohort-2025-q1", "decision": "DENIED"},
+    {"learnerId": "learner-003", "courseId": "course-sys-api", "cohortId": "cohort-2025-q1", "decision": "ALLOWED"}
+  ]
+}

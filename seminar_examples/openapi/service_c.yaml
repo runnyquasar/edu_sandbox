@@ -1,0 +1,42 @@
+openapi: "3.0.3"
+info:
+  title: Service C — Application Registration
+  version: "1.0"
+paths:
+  /applications:
+    post:
+      summary: Зарегистрировать заявку
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [learnerId, courseId, cohortId, decision, eligibilityId]
+              properties:
+                learnerId:
+                  type: string
+                courseId:
+                  type: string
+                cohortId:
+                  type: string
+                decision:
+                  type: string
+                  example: ALLOWED
+                eligibilityId:
+                  type: string
+      responses:
+        "201":
+          description: Заявка зарегистрирована
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applicationId:
+                    type: string
+                  applicationStatus:
+                    type: string
+                    example: REGISTERED
+        "422":
+          description: Недопустимые данные заявки
