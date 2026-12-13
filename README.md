@@ -1,116 +1,61 @@
-# EdTech — Учебный стенд API
+# EdTech — Мастер-репозиторий преподавателя
 
 Семинар по автодокументированию API и интеграционному тестированию.
-
-## Результат подготовки
-
-- URL репозитория: https://github.com/runnyquasar/edu_sandbox
-- Четыре каркаса сервисов с healthz и экспортом OpenAPI
-- Docker Compose для запуска всего стека
-- HTTP-клиенты команд и общий сценарий (оркестратор)
-- Фикстуры и контракты стыков
-
-## Требования к окружению
-
-- Docker >= 24
-- Docker Compose >= 2.20
-- Python 3.12+ (для локальной разработки)
 
 ## Структура
 
 ```
-├── compose.yaml              # Docker Compose: 4 сервиса + runner
-├── .env.example              # Переменные окружения
-├── services/
-│   ├── catalog/              # Сервис A — Каталог
-│   ├── eligibility/          # Сервис B — Проверка допуска
-│   ├── applications/         # Сервис C — Регистрация заявки
-│   └── confirmations/        # Сервис D — Подтверждение приёма
-├── clients/
-│   ├── team-a/               # Клиент A → B
-│   ├── team-b/               # Клиент B → C
-│   ├── team-c/               # Клиент C → D
-│   └── team-d/               # Оркестратор D → A → B → C → D
-├── contracts/                # Карта стыков и соглашения
-├── fixtures/                 # Тестовые данные
-├── scripts/                  # preflight, export-openapi, e2e
-├── runner/                   # Контейнер для CLI-команд
-├── artifacts/
-│   ├── openapi/              # Экспортированные OpenAPI-спецификации
-│   └── runs/                 # Трассы прогонов
-└── tests/                    # Тесты
+├── skeleton/               # Каркас стенда для коллег-преподавателей
+│   ├── compose.yaml        # Docker Compose: 4 stub-сервиса + runner
+│   ├── services/           # Stub'ы A, B, C, D (healthz + openapi, методы = 501)
+│   ├── clients/            # HTTP-клиенты команд A→B, B→C, C→D, D→A(оркестратор)
+│   ├── contracts/          # Карта стыков и соглашения
+│   ├── fixtures/           # Тестовые данные
+│   ├── scripts/            # preflight, export-openapi, e2e
+│   ├── runner/             # CLI-контейнер
+│   └── artifacts/          # Трассы и OpenAPI-экспорт
+├── variant-distributor/    # Сервис раздачи вариантов студентам
+│   ├── main.py             # FastAPI + HTML: кнопка → случайный вариант
+│   └── requirements.txt
+└── solutions/              # Эталонные решения (для преподавателя)
 ```
 
-## Команды запуска
-
-| Команда | Эффект |
-|---------|--------|
-| `docker compose up --build -d` | Собрать и поднять 4 API |
-| `docker compose run --rm runner preflight` | Проверить доступность API |
-| `docker compose run --rm runner export-openapi` | Сохранить OpenAPI в artifacts/openapi/ |
-| `docker compose run --rm runner e2e --case happy` | Позитивный прогон |
-| `docker compose run --rm runner e2e --case denied` | Прогон с отказом на B |
-| `docker compose down -v` | Сбросить состояние стенда |
-
-## Порты и адреса
-
-| Сервис | Docker DNS | Host порт |
-|--------|-----------|-----------|
-| catalog | `http://catalog:8080` | 8081 |
-| eligibility | `http://eligibility:8080` | 8082 |
-| applications | `http://applications:8080` | 8083 |
-| confirmations | `http://confirmations:8080` | 8084 |
-
-Внутри Docker Compose сервисы доступны по DNS-именам. С хоста — через `localhost:<порт>`.
-
-## Чистый клон
+## Сервис раздачи вариантов
 
 ```bash
-git clone https://github.com/runnyquasar/edu_sandbox.git
-cd edu_sandbox
-cp .env.example .env
+cd variant-distributor
+pip install -r requirements.txt
+python main.py
+# http://localhost:8000
+```
+
+Студент нажимает кнопку → получает ссылку на свой variant-репо.
+Cookie запоминает вариант — повторный заход показывает ту же ссылку.
+Распределение равномерное: отдаётся вариант с минимальным количеством выдач.
+
+## Вариантные репозитории (для студентов)
+
+| Вариант | Репозиторий |
+|---------|------------|
+| A — Каталог | https://github.com/runnyquasar/edu-variant-a |
+| B — Допуск | https://github.com/runnyquasar/edu-variant-b |
+| C — Заявки | https://github.com/runnyquasar/edu-variant-c |
+| D — Подтверждения | https://github.com/runnyquasar/edu-variant-d |
+
+## Быстрый стпуск стенда (skeleton)
+
+```bash
+cd skeleton
 docker compose up --build -d
-
-# Проверка
 docker compose run --rm runner preflight
+docker compose run --rm runner e2e --case happy
+docker compose run --rm runner e2e --case denied
+docker compose down -v
 ```
 
-## Диагностика
+## Ссылки на варианты
 
-```bash
-# Проверить health всех сервисов
-curl http://localhost:8081/healthz
-curl http://localhost:8082/healthz
-curl http://localhost:8083/healthz
-curl http://localhost:8084/healthz
-
-# Посмотреть логи
-docker compose logs catalog
-docker compose logs eligibility
-
-# Сбросить и пересобрать
-docker compose down -v && docker compose up --build -d
-```
-
-## Фиксированные входы
-
-| Профиль | courseCode | learnerId | Ожидание |
-|---------|-----------|-----------|----------|
-| happy | SYS-API | learner-001 | 4 вызова, CONFIRMED |
-| happy2 | SYS-API | learner-003 | 4 вызова, CONFIRMED |
-| denied | SYS-API | learner-002 | Остановка после B |
-
-## Ветвление
-
-| Ветка | Назначение |
-|-------|-----------|
-| main | Каркас и общие файлы |
-| team/a | Реализация команды A |
-| team/b | Реализация команды B |
-| team/c | Реализация команды C |
-| team/d | Реализация команды D |
-| integration | Слияние перед прогоном |
-
-## Лицензия
-
-Учебный проект. Не для продакшена.
+- Вариант A: https://github.com/runnyquasar/edu-variant-a
+- Вариант B: https://github.com/runnyquasar/edu-variant-b
+- Вариант C: https://github.com/runnyquasar/edu-variant-c
+- Вариант D: https://github.com/runnyquasar/edu-variant-d
