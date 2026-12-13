@@ -1,1 +1,1 @@
-web: cd variant-distributor && uvicorn main:app --host 0.0.0.0 --port $PORT
+web: uvicorn variant-distributor.main:app --host 0.0.0.0 --port $PORT
